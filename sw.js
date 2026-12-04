@@ -1,10 +1,10 @@
-const CACHE_VERSION = "cardio-kb-7bead42374-828c697e";
+const CACHE_VERSION = "cardio-kb-ffcb2fc70d-828c697e";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
-  "./styles.css?v=7bead42374-828c697e",
-  "./app.js?v=7bead42374-828c697e",
-  "./data.enc?v=7bead42374-828c697e",
+  "./styles.css?v=ffcb2fc70d-828c697e",
+  "./app.js?v=ffcb2fc70d-828c697e",
+  "./data.enc?v=ffcb2fc70d-828c697e",
   "./manifest.webmanifest",
   "./icon.svg",
   "./icon-192.png",
