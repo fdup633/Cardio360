@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BUILD_HASH = "079ec68fec-828c697e";
+  const BUILD_HASH = "079ec68fec-69fd51f2";
   const DATA_URL = `./data.enc?v=${BUILD_HASH}`;
   const STORAGE_KEY_PWD = "cardio_kb_passphrase_v1";
   const STORAGE_KEY_THEME = "cardio_kb_theme_v1";
@@ -11,9 +11,9 @@
   let DOMAIN_MAP = {};    // id -> domain object
   let encryptedBuffer = null;
   let searchSelectedIdx = 0;
-  let searchFilterType = "all";
   let currentSearchHits = [];
   let pendingSW = null;
+  let tocObserver = null;
 
   // ---------- DOM refs ----------
   const $ = (id) => document.getElementById(id);
@@ -36,8 +36,9 @@
   const searchTrigger = $("search-trigger");
   const searchInput = $("search-input");
   const searchClose = $("search-close");
-  const searchFilters = $("search-filters");
+  const searchConceptCount = $("search-concept-count");
   const searchResults = $("search-results");
+  const backToTopBtn = $("back-to-top");
   const themeBtn = $("theme-btn");
   const lockBtn = $("lock-btn");
   const offlinePill = $("offline-pill");
@@ -257,13 +258,14 @@
     togglePwdBtn.setAttribute("aria-label", isPwd ? "Hide passphrase" : "Show passphrase");
   });
 
-  lockBtn.addEventListener("click", () => {
+    lockBtn.addEventListener("click", () => {
     localStorage.removeItem(STORAGE_KEY_PWD);
     KB = null;
     PAGE_MAP = {};
     DOMAIN_MAP = {};
     pwdInput.value = "";
     setStatus("");
+    if (backToTopBtn) backToTopBtn.classList.add("hidden");
     appShell.classList.add("hidden");
     lockScreen.classList.remove("hidden");
     pwdInput.focus();
@@ -292,6 +294,7 @@
     $("count-concepts").textContent = conceptsCount;
     $("count-guidelines").textContent = guidelinesCount;
     $("count-literature").textContent = litCount;
+    if (searchConceptCount) searchConceptCount.textContent = conceptsCount;
 
     const updatedDate = KB.meta && KB.meta.builtAt ? KB.meta.builtAt.slice(0, 10) : "";
     buildMeta.textContent = `${KB.pages.length} pages · Updated ${updatedDate}`;
