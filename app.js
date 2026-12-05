@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BUILD_HASH = "079ec68fec-69fd51f2";
+  const BUILD_HASH = "079ec68fec-88285d7e";
   const DATA_URL = `./data.enc?v=${BUILD_HASH}`;
   const STORAGE_KEY_PWD = "cardio_kb_passphrase_v1";
   const STORAGE_KEY_THEME = "cardio_kb_theme_v1";
@@ -258,7 +258,7 @@
     togglePwdBtn.setAttribute("aria-label", isPwd ? "Hide passphrase" : "Show passphrase");
   });
 
-    lockBtn.addEventListener("click", () => {
+  lockBtn.addEventListener("click", () => {
     localStorage.removeItem(STORAGE_KEY_PWD);
     KB = null;
     PAGE_MAP = {};
@@ -359,7 +359,7 @@
 
   // ---------- Views ----------
   function renderHome() {
-    tocAside.classList.add("hidden");
+    renderToc([]);
     document.title = "Cardio360 — Cardiology Knowledge Base";
 
     const conceptsCount = KB.pages.filter((p) => p.type === "concept").length;
@@ -433,6 +433,8 @@
          </details>`
       : "";
 
+    const tocItems = domain.sections.map((s) => ({ id: s.id, text: s.title, level: 2 }));
+
     mainContent.innerHTML = `
       <div class="article-container">
         <div class="breadcrumbs">
@@ -446,14 +448,14 @@
           </div>
           <h1 class="page-title">${escapeHtml(domain.title)}</h1>
         </header>
+        ${buildInlineTocHtml(tocItems, "Jump to section")}
         ${sectionsHtml}
         ${guidelinesHtml}
         ${literatureHtml}
       </div>
     `;
 
-    // Right TOC for domain sections
-    const tocItems = domain.sections.map((s) => ({ id: s.id, text: s.title, level: 2 }));
+    wireInlineToc(mainContent);
     renderToc(tocItems);
     window.scrollTo({ top: 0 });
   }
@@ -484,6 +486,8 @@
       </details>
     ` : "";
 
+    const tocItems = page.toc || [];
+
     mainContent.innerHTML = `
       <article class="article-container">
         <div class="breadcrumbs">
@@ -504,33 +508,139 @@
           </div>
         </header>
 
+        ${buildInlineTocHtml(tocItems, "Contents")}
+
         <div class="prose">${page.html}</div>
         ${backlinksHtml}
       </article>
     `;
 
-    renderToc(page.toc || []);
+    wireInlineToc(mainContent);
+    renderToc(tocItems);
 
     if (targetAnchor) {
-      requestAnimationFrame(() => {
-        const el = document.getElementById(targetAnchor);
-        if (el) {
-          // If inside a closed <details>, open parent details
-          let cur = el.parentElement;
-          while (cur) {
-            if (cur.tagName === "DETAILS") cur.open = true;
-            cur = cur.parentElement;
-          }
-          el.scrollIntoView({ behavior: "smooth", block: "start" });
-          el.classList.add("target-flash");
-        }
-      });
+      requestAnimationFrame(() => jumpToSection(targetAnchor));
     } else {
       window.scrollTo({ top: 0 });
     }
   }
 
+  function jumpToSection(id) {
+    if (!id) return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    // Open any closed ancestor <details>
+    let cur = el.parentElement;
+    while (cur) {
+      if (cur.tagName === "DETAILS") cur.open = true;
+      cur = cur.parentElement;
+    }
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.remove("target-flash");
+    void el.offsetWidth;
+    el.classList.add("target-flash");
+  }
+
+  function buildInlineTocHtml(items, label = "Contents") {
+    if (!items || items.length < 2) return "";
+    const h2Items = items.filter((it) => it.level === 2);
+    const h3Items = items.filter((it) => it.level === 3);
+    const primaryItems = h2Items.length >= 2 ? h2Items : items;
+    const hasSubsections = h2Items.length >= 2 && h3Items.length > 0;
+
+    const chipsHtml = primaryItems.map((it) => `
+      <button type="button" class="page-toc-chip" data-toc-id="${escapeHtml(it.id)}">${escapeHtml(it.text)}</button>
+    `).join("");
+
+    let outlineHtml = "";
+    if (hasSubsections) {
+      const groups = [];
+      let currentGroup = null;
+      for (const it of items) {
+        if (it.level === 2) {
+          currentGroup = { h2: it, children: [] };
+          groups.push(currentGroup);
+        } else if (currentGroup) {
+          currentGroup.children.push(it);
+        } else {
+          groups.push({ h2: it, children: [] });
+        }
+      }
+      outlineHtml = `
+        <div class="page-toc-outline hidden">
+          ${groups.map((g) => `
+            <div class="page-toc-group">
+              <button type="button" class="page-toc-h2" data-toc-id="${escapeHtml(g.h2.id)}">${escapeHtml(g.h2.text)}</button>
+              ${g.children.length ? `
+                <div class="page-toc-subs">
+                  ${g.children.map((sub) => `
+                    <button type="button" class="page-toc-h3" data-toc-id="${escapeHtml(sub.id)}">${escapeHtml(sub.text)}</button>
+                  `).join("")}
+                </div>
+              ` : ""}
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    return `
+      <nav class="page-toc" aria-label="Table of contents">
+        <div class="page-toc-header">
+          <span class="page-toc-label">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            ${escapeHtml(label)}
+            <span class="page-toc-count">${primaryItems.length}</span>
+          </span>
+          ${hasSubsections ? `
+            <button type="button" class="page-toc-toggle" aria-expanded="false">
+              <span>Full outline (+${h3Items.length})</span>
+            </button>
+          ` : ""}
+        </div>
+        <div class="page-toc-chips">${chipsHtml}</div>
+        ${outlineHtml}
+      </nav>
+    `;
+  }
+
+  function wireInlineToc(root) {
+    const tocEl = root.querySelector(".page-toc");
+    if (!tocEl) return;
+
+    tocEl.addEventListener("click", (e) => {
+      const jumpBtn = e.target.closest("[data-toc-id]");
+      if (jumpBtn) {
+        jumpToSection(jumpBtn.dataset.tocId);
+        return;
+      }
+      const toggleBtn = e.target.closest(".page-toc-toggle");
+      if (toggleBtn) {
+        const chips = tocEl.querySelector(".page-toc-chips");
+        const outline = tocEl.querySelector(".page-toc-outline");
+        if (!chips || !outline) return;
+        const expanded = toggleBtn.getAttribute("aria-expanded") === "true";
+        toggleBtn.setAttribute("aria-expanded", String(!expanded));
+        chips.classList.toggle("hidden", !expanded);
+        outline.classList.toggle("hidden", expanded);
+        const span = toggleBtn.querySelector("span");
+        if (span) {
+          if (!expanded) {
+            toggleBtn.dataset.origLabel = span.textContent;
+            span.textContent = "Compact view";
+          } else {
+            span.textContent = toggleBtn.dataset.origLabel || "Full outline";
+          }
+        }
+      }
+    });
+  }
+
   function renderToc(items) {
+    if (tocObserver) {
+      tocObserver.disconnect();
+      tocObserver = null;
+    }
     if (!items || items.length < 2) {
       tocAside.classList.add("hidden");
       tocNav.innerHTML = "";
@@ -538,20 +648,59 @@
     }
     tocAside.classList.remove("hidden");
     tocNav.innerHTML = items.map((it) => `
-      <a class="toc-link lvl-${it.level}" href="javascript:void(0)" data-toc-id="${escapeHtml(it.id)}">${escapeHtml(it.text)}</a>
+      <button type="button" class="toc-link lvl-${it.level}" data-toc-id="${escapeHtml(it.id)}">${escapeHtml(it.text)}</button>
     `).join("");
 
-    tocNav.querySelectorAll(".toc-link").forEach((a) => {
-      a.addEventListener("click", () => {
-        const target = document.getElementById(a.dataset.tocId);
-        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
+    const linkMap = new Map();
+    tocNav.querySelectorAll(".toc-link").forEach((btn) => {
+      linkMap.set(btn.dataset.tocId, btn);
+      btn.addEventListener("click", () => jumpToSection(btn.dataset.tocId));
+    });
+
+    if ("IntersectionObserver" in window) {
+      const headings = items.map((it) => document.getElementById(it.id)).filter(Boolean);
+      if (headings.length) {
+        tocObserver = new IntersectionObserver(
+          (entries) => {
+            const visible = entries.filter((en) => en.isIntersecting);
+            if (!visible.length) return;
+            visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+            const activeId = visible[0].target.id;
+            linkMap.forEach((btn, id) => btn.classList.toggle("active", id === activeId));
+          },
+          { rootMargin: "-72px 0px -65% 0px", threshold: 0 }
+        );
+        headings.forEach((h) => tocObserver.observe(h));
+      }
+    }
+  }
+
+  // ---------- Back to Contents Floating Button ----------
+  if (backToTopBtn) {
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (!KB) {
+          backToTopBtn.classList.add("hidden");
+          return;
+        }
+        backToTopBtn.classList.toggle("hidden", window.scrollY < 420);
+      },
+      { passive: true }
+    );
+    backToTopBtn.addEventListener("click", () => {
+      const inlineToc = mainContent.querySelector(".page-toc");
+      if (inlineToc) {
+        inlineToc.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     });
   }
 
   // ---------- Database Views (Concepts / Guidelines / Literature) ----------
   function renderDatabaseView(kind) {
-    tocAside.classList.add("hidden");
+    renderToc([]);
     const titles = {
       concepts: "All Clinical Concepts",
       guidelines: "Clinical Practice Guidelines",
@@ -695,13 +844,21 @@
     }
   });
 
-  searchFilters.addEventListener("click", (e) => {
-    const btn = e.target.closest(".filter-chip");
-    if (!btn) return;
-    searchFilterType = btn.dataset.type;
-    searchFilters.querySelectorAll(".filter-chip").forEach((c) => c.classList.toggle("active", c === btn));
-    runSearch();
-  });
+  function hitRouteHash(hit) {
+    const base = `#/page/${hit.page.slug}`;
+    return hit.matchedHeading ? `${base}?h=${encodeURIComponent(hit.matchedHeading.id)}` : base;
+  }
+
+  function navigateToHit(hit) {
+    const targetHash = hitRouteHash(hit);
+    closeSearch();
+    if (window.location.hash === targetHash) {
+      if (hit.matchedHeading) jumpToSection(hit.matchedHeading.id);
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      window.location.hash = targetHash;
+    }
+  }
 
   searchInput.addEventListener("input", runSearch);
   searchInput.addEventListener("keydown", (e) => {
@@ -717,10 +874,7 @@
     } else if (e.key === "Enter") {
       e.preventDefault();
       const chosen = currentSearchHits[searchSelectedIdx];
-      if (chosen) {
-        closeSearch();
-        window.location.hash = `#/page/${chosen.page.slug}`;
-      }
+      if (chosen) navigateToHit(chosen);
     }
   });
 
@@ -732,21 +886,40 @@
     });
   }
 
+  function findBestHeadingMatch(toc, terms) {
+    if (!toc || !toc.length || !terms.length) return null;
+    let best = null;
+    let bestScore = 0;
+    for (const h of toc) {
+      const tL = (h.text || "").toLowerCase();
+      let matched = 0;
+      for (const term of terms) {
+        if (tL.includes(term)) matched++;
+      }
+      if (matched > 0) {
+        // Prefer headings matching all terms, and prefer H2 over H3 on ties
+        const score = matched * 10 + (matched === terms.length ? 8 : 0) + (h.level === 2 ? 2 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = h;
+        }
+      }
+    }
+    return best;
+  }
+
   function runSearch() {
     const q = searchInput.value.trim().toLowerCase();
     const terms = q.split(/\s+/).filter(Boolean);
 
-    let candidates = KB.pages.filter((p) => {
-      if (searchFilterType === "all") return true;
-      if (searchFilterType === "literature") return p.type !== "concept" && p.type !== "guideline";
-      return p.type === searchFilterType;
-    });
+    // Search restricted to clinical concept pages
+    const candidates = KB.pages.filter((p) => p.type === "concept");
 
     if (!terms.length) {
-      // Show top concepts as quick jump
       currentSearchHits = candidates.slice(0, 15).map((p) => ({
         page: p,
         score: 1,
+        matchedHeading: null,
         snippet: p.description || ""
       }));
     } else {
@@ -754,22 +927,30 @@
       for (const p of candidates) {
         const titleL = p.title.toLowerCase();
         const aliasL = (p.aliases || []).join(" ").toLowerCase();
+        const tocL = (p.toc || []).map((h) => h.text).join(" ").toLowerCase();
         const descL = (p.description || "").toLowerCase();
         const textL = (p.plainText || "").toLowerCase();
 
         let score = 0;
         let allMatched = true;
+        let titleMatchedAll = true;
         for (const t of terms) {
           let termHit = false;
-          if (titleL.includes(t)) { score += titleL.startsWith(t) ? 25 : 16; termHit = true; }
+          if (titleL.includes(t)) {
+            score += titleL.startsWith(t) ? 25 : 16;
+            termHit = true;
+          } else {
+            titleMatchedAll = false;
+          }
           if (aliasL.includes(t)) { score += 14; termHit = true; }
+          if (tocL.includes(t)) { score += 14; termHit = true; }
           if (descL.includes(t)) { score += 7; termHit = true; }
           if (textL.includes(t)) { score += 2; termHit = true; }
           if (!termHit) { allMatched = false; break; }
         }
         if (allMatched && score > 0) {
-          if (p.type === "concept") score += 4;
-          scored.push({ page: p, score, snippet: buildSnippet(p, terms) });
+          const matchedHeading = !titleMatchedAll ? findBestHeadingMatch(p.toc, terms) : null;
+          scored.push({ page: p, score, matchedHeading, snippet: buildSnippet(p, terms) });
         }
       }
       scored.sort((a, b) => b.score - a.score || a.page.title.localeCompare(b.page.title));
@@ -778,21 +959,20 @@
 
     searchSelectedIdx = 0;
     if (!currentSearchHits.length) {
-      searchResults.innerHTML = `<div class="search-empty">No matches for "${escapeHtml(searchInput.value)}".</div>`;
+      searchResults.innerHTML = `<div class="search-empty">No concept pages matching "${escapeHtml(searchInput.value)}".</div>`;
       return;
     }
 
     searchResults.innerHTML = currentSearchHits.map((hit, i) => {
       const p = hit.page;
-      const badgeCls = p.type === "concept" ? "badge-concept"
-        : p.type === "guideline" ? "badge-guideline" : "badge-literature";
-      const badgeLbl = p.type === "concept" ? "Concept"
-        : p.type === "guideline" ? "Guideline" : p.type.toUpperCase();
+      const d = p.primaryDomain ? DOMAIN_MAP[p.primaryDomain] : null;
+      const href = hitRouteHash(hit);
       return `
-        <a class="search-hit ${i === 0 ? "selected" : ""}" href="#/page/${p.slug}">
+        <a class="search-hit ${i === 0 ? "selected" : ""}" href="${href}" data-hit-idx="${i}">
           <div class="search-hit-top">
-            <span class="badge ${badgeCls}">${badgeLbl}</span>
+            ${d ? `<span class="badge badge-theme">${d.number}. ${escapeHtml(d.shortTitle || d.title)}</span>` : `<span class="badge badge-concept">Concept</span>`}
             <span class="search-hit-title">${highlightTerms(p.title, terms)}</span>
+            ${hit.matchedHeading ? `<span class="search-hit-section">§ ${highlightTerms(hit.matchedHeading.text, terms)}</span>` : ""}
           </div>
           <div class="search-hit-snippet">${highlightTerms(hit.snippet, terms)}</div>
         </a>
@@ -800,7 +980,11 @@
     }).join("");
 
     searchResults.querySelectorAll(".search-hit").forEach((a) => {
-      a.addEventListener("click", () => closeSearch());
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        const idx = Number(a.dataset.hitIdx);
+        if (currentSearchHits[idx]) navigateToHit(currentSearchHits[idx]);
+      });
     });
   }
 
