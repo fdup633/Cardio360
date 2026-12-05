@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BUILD_HASH = "a2ca15eb5c-88285d7e";
+  const BUILD_HASH = "9318813058-88285d7e";
   const DATA_URL = `./data.enc?v=${BUILD_HASH}`;
   const STORAGE_KEY_PWD = "cardio_kb_passphrase_v1";
   const STORAGE_KEY_THEME = "cardio_kb_theme_v1";
